@@ -23,16 +23,12 @@ This README has been auto-generated and may contain mistakes.
 
 ## Set up in Xcode (needs Xcode 26 or later)
 
-1. File > New > Project > **Multiplatform** > App. Name it `ScoreVault`, interface SwiftUI.
-2. Delete the generated `ContentView.swift` and `ScoreVaultApp.swift`. Drag all files from the `Sources` folder into the project, with the app target ticked.
-3. File > Add Package Dependencies, enter `https://github.com/sbooth/SFBAudioEngine`, and add the **SFBAudioEngine** product to the app target. The first build takes a while.
-4. Target > Build Settings: set **Swift Language Mode** to Swift 5.
-5. Target > Signing & Capabilities:
-   - Choose your Apple ID as the team.
-   - **macOS:** add App Sandbox and under File Access set **User Selected File** to Read/Write. Then open the `.entitlements` file and add the key `com.apple.security.files.bookmarks.app-scope` set to YES (this lets the app remember the folder).
-   - **iOS:** add Background Modes and tick **Audio** so music keeps playing with the screen locked.
-6. Run on My Mac, then on your iPhone (turn on Developer Mode in iPhone Settings > Privacy & Security). With a free Apple ID the iPhone build expires after 7 days and has to be reinstalled.
-7. In the app, tap the folder button and choose your music folder.
+This repo is a ready-to-open Xcode project (`ScoreVault.xcodeproj`), with the SFBAudioEngine package dependency, sandbox entitlements and signing already configured.
+
+1. Open `ScoreVault.xcodeproj`. The SFBAudioEngine package resolves itself on first open; this can take a while.
+2. Target > Signing & Capabilities: choose your Apple ID as the team (signing is set to Automatic).
+3. Run on My Mac, then on your iPhone (turn on Developer Mode in iPhone Settings > Privacy & Security). With a free Apple ID the iPhone build expires after 7 days and has to be reinstalled.
+4. In the app, tap the folder button and choose your music folder.
 
 ## Before you trust it with your library
 
