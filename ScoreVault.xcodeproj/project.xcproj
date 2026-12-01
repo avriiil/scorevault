@@ -22,13 +22,13 @@
   "files": [
     {
       "kind": "folder",
-      "path": "TagThis",
+      "path": "ScoreVault",
       "target-membership": [
-        "TagThis",
+        "ScoreVault",
       ],
       "membership-exceptions": [
         {
-          "target": "TagThis",
+          "target": "ScoreVault",
           "exclusions": [
             "Info.plist",
           ],
@@ -44,7 +44,7 @@
   ],
   "targets": [
     {
-      "name": "TagThis",
+      "name": "ScoreVault",
       "id": "000000000000000100000000",
       "product": "Products/ScoreVault.app",
       "product-type": "application",
@@ -83,7 +83,7 @@
         "ENABLE_RESOURCE_ACCESS_USB": "NO",
         "ENABLE_USER_SELECTED_FILES": "readwrite",
         "GENERATE_INFOPLIST_FILE": "YES",
-        "INFOPLIST_FILE": "TagThis/Info.plist",
+        "INFOPLIST_FILE": "ScoreVault/Info.plist",
         "INFOPLIST_KEY_CFBundleDisplayName": "ScoreVault",
         "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.music",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]": "YES",
