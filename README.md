@@ -2,6 +2,8 @@
 
 A centralized SwiftUI app to listen and tag to your DJ Library on iPhone and Mac. It plays your own music files and lets you tap buttons to set the **Genre** and add predefined tags to the **Comments** field. Changes are written into the audio file itself (ID3 for MP3/AIFF/WAV, MP4 tags for M4A), so Rekordbox and Traktor see them.
 
+<img width="1440" height="900" alt="image" src="https://github.com/user-attachments/assets/07f7a9cc-60e0-40d8-9429-3632882957cd" />
+
 This README has been auto-generated and may contain mistakes.
 
 ## What it does
