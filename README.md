@@ -1,8 +1,8 @@
 # ScoreVault
 
-One SwiftUI app for iPhone and Mac. It plays your own music files and lets you tap buttons to set the **Genre** and add predefined tags to the **Comments** field. Changes are written into the audio file itself (ID3 for MP3/AIFF/WAV, MP4 tags for M4A), so Rekordbox and Traktor see them.
+A centralized SwiftUI app to listen and tag to your DJ Library on iPhone and Mac. It plays your own music files and lets you tap buttons to set the **Genre** and add predefined tags to the **Comments** field. Changes are written into the audio file itself (ID3 for MP3/AIFF/WAV, MP4 tags for M4A), so Rekordbox and Traktor see them.
 
-This code was written without being compiled or run (no Xcode where it was written). Expect to fix a few small compile errors on first build.
+This README has been auto-generated and may contain mistakes.
 
 ## What it does
 
