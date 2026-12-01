@@ -37,6 +37,19 @@ This repo is a ready-to-open Xcode project (`ScoreVault.xcodeproj`), with the SF
 3. Import them into Rekordbox and Traktor. For tracks already in those programs, use Reload Tag first.
 4. Check each format you use (MP3, AIFF, WAV, M4A). WAV tags are the least consistently read between programs, so test those especially.
 
+## Import playlists into Rekordbox
+
+ScoreVault writes a file called `ScoreVault Rekordbox.xml` into your music folder. It is rewritten a few seconds after you change a playlist or a tag.
+
+1. In Rekordbox, open Preferences > Advanced > Database. Under **rekordbox xml** > **Imported Library**, click Browse and choose `ScoreVault Rekordbox.xml` in your music folder.
+2. If you don't see **rekordbox xml** in the Rekordbox sidebar, turn it on in Preferences > View > Layout.
+3. In the sidebar, open **rekordbox xml** > Playlists. You'll see your ScoreVault playlists there.
+4. Right-click a playlist and choose **Import Playlist**. This copies it into your own Rekordbox collection, and Rekordbox analyses any tracks it doesn't know yet (this can take a while).
+5. If tracks are missing after re-importing a playlist you imported before, right-click it and use **Import To Collection** instead.
+
+> [!CAUTION]
+> **Rekordbox does not update your playlists automatically.** Pointing Rekordbox at the XML file only makes the playlists *visible* under **rekordbox xml**. They are not part of your Rekordbox collection until you import each one **manually** (step 4). After that, playlists you create or edit in ScoreVault are **not** updated in Rekordbox. To bring changes over, import the playlist again from **rekordbox xml** each time.
+
 ## Known limits
 
 - Tags are only written into the file. Nothing is stored in a database, so Music, Rekordbox and Traktor won't know about changes until they re-read the file.
