@@ -1,6 +1,7 @@
+import Combine
 import Foundation
 import AVFoundation
-import Combine
+import MediaPlayer
 
 /// Plays one track at a time. The file is loaded into memory first, so
 /// writing tags to the file while it plays can never disturb playback.
@@ -13,6 +14,12 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
 
     /// Called when a track plays to its end (used to jump to the next track).
     var onFinished: (() -> Void)?
+    /// Called by the keyboard's next/previous media keys.
+    var onNext: (() -> Void)?
+    var onPrevious: (() -> Void)?
+
+    private var nowTitle = ""
+    private var nowArtist = ""
 
     private var player: AVAudioPlayer?
     private var timer: Timer?
@@ -24,6 +31,62 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         try? AVAudioSession.sharedInstance().setCategory(.playback)
         try? AVAudioSession.sharedInstance().setActive(true)
         #endif
+        setupRemoteCommands()
+    }
+
+    /// Name shown in the system's Now Playing controls (media keys, lock screen).
+    func setNowPlaying(title: String, artist: String) {
+        nowTitle = title
+        nowArtist = artist
+        updateNowPlaying()
+    }
+
+    /// Makes the play/pause, next and previous keys on the keyboard (and headphones,
+    /// lock screen, Control Centre) control ScoreVault.
+    private func setupRemoteCommands() {
+        let center = MPRemoteCommandCenter.shared()
+        center.playCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.play() }
+            return .success
+        }
+        center.pauseCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.pause() }
+            return .success
+        }
+        center.togglePlayPauseCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.toggle() }
+            return .success
+        }
+        center.nextTrackCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.onNext?() }
+            return .success
+        }
+        center.previousTrackCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.onPrevious?() }
+            return .success
+        }
+        center.changePlaybackPositionCommand.addTarget { [weak self] event in
+            guard let event = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
+            Task { @MainActor in self?.seek(to: event.positionTime) }
+            return .success
+        }
+    }
+
+    private func updateNowPlaying() {
+        let center = MPNowPlayingInfoCenter.default()
+        guard let player else {
+            center.nowPlayingInfo = nil
+            center.playbackState = .stopped
+            return
+        }
+        center.nowPlayingInfo = [
+            MPMediaItemPropertyTitle: nowTitle,
+            MPMediaItemPropertyArtist: nowArtist,
+            MPMediaItemPropertyPlaybackDuration: player.duration,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: player.currentTime,
+            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0
+        ]
+        center.playbackState = isPlaying ? .playing : .paused
     }
 
     func load(_ url: URL, autoplay: Bool) async {
@@ -43,7 +106,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
             player = p
             duration = p.duration
             position = 0
-            if autoplay { play() }
+            if autoplay { play() } else { updateNowPlaying() }
         } catch is CancellationError {
             // Another track was selected; nothing to report.
         } catch {
@@ -56,6 +119,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         player.play()
         isPlaying = true
         startTimer()
+        updateNowPlaying()
     }
 
     func pause() {
@@ -63,6 +127,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         isPlaying = false
         timer?.invalidate()
         timer = nil
+        updateNowPlaying()
     }
 
     func toggle() {
@@ -73,6 +138,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         guard let player else { return }
         player.currentTime = min(max(0, time), player.duration)
         position = player.currentTime
+        updateNowPlaying()
     }
 
     func stop() {
@@ -83,6 +149,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         isPlaying = false
         position = 0
         duration = 0
+        updateNowPlaying()
     }
 
     private func startTimer() {
