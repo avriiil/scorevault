@@ -7,7 +7,7 @@ folder and some legacy names still say DJTagger.)
 
 ## Build and run
 
-- Sources live in `Sources/`. Open the Xcode project, scheme `ScoreVault`.
+- Sources live in `ScoreVault/`. Open `ScoreVault.xcodeproj`, scheme `ScoreVault`.
 - Mac build check: `xcodebuild -scheme ScoreVault -destination 'platform=macOS' build`
 - iOS build check: `xcodebuild -scheme ScoreVault -destination 'generic/platform=iOS' build`
 - Dependency: SFBAudioEngine (wraps TagLib) via Swift Package Manager.
