@@ -42,6 +42,9 @@ final class Library: ObservableObject {
     private let rekordboxExporter: RekordboxExporter
     private var rootURL: URL?
     private var tagLoadTask: Task<Void, Never>?
+    private var watcher: FolderWatcher?
+    private var watchRescan: Task<Void, Never>?
+    private var lastScan: Date?
     private let bookmarkKey = "library.folderBookmark"
 
     #if os(macOS)
@@ -77,6 +80,7 @@ final class Library: ObservableObject {
         tagConfig.attach(root: url)
         rekordboxExporter.attach(root: url, library: self, playlistStore: playlistStore,
                                  smartStore: smartStore, config: tagConfig)
+        startWatching(url)
         Task { await rescan() }
     }
 
@@ -103,13 +107,25 @@ final class Library: ObservableObject {
         tagConfig.attach(root: url)
         rekordboxExporter.attach(root: url, library: self, playlistStore: playlistStore,
                                  smartStore: smartStore, config: tagConfig)
+        startWatching(url)
         Task { await rescan() }
     }
 
     // MARK: Scanning
 
+    /// Re-scans when the app comes back to the front, unless it scanned in the last 30 seconds
+    /// (on the Mac this fires every time the window is clicked).
+    func rescanIfStale() async {
+        if let lastScan, Date().timeIntervalSince(lastScan) < 30 {
+            refreshSharedData()
+            return
+        }
+        await rescan()
+    }
+
     func rescan() async {
-        guard let root = rootURL else { return }
+        guard let root = rootURL, !isScanning else { return }
+        lastScan = Date()
         tagLoadTask?.cancel()
         refreshSharedData()
         isScanning = true
@@ -195,7 +211,9 @@ final class Library: ObservableObject {
     /// so the list fills in without freezing. Cloud-only files are read when
     /// you select them (which downloads them).
     private func loadTagsInBackground() async {
-        let snapshot = tracks.filter { $0.isLocal }
+        // New tracks first, so they show up in smart playlists straight away.
+        let local = tracks.filter { $0.isLocal }
+        let snapshot = local.filter { !$0.tagsLoaded } + local.filter { $0.tagsLoaded }
         let chunkSize = 25
         var start = 0
         while start < snapshot.count {
@@ -215,6 +233,38 @@ final class Library: ObservableObject {
                 if let i = index[url] { apply(tags, toIndex: i, isLocal: true) }
             }
             start += chunkSize
+        }
+    }
+
+    // MARK: Watching the folder
+
+    /// Notices audio files being added to or removed from the music folder (by Finder,
+    /// iCloud or another device) and re-scans, so songs and smart playlists stay current.
+    private func startWatching(_ root: URL) {
+        watcher?.stop()
+        watcher = FolderWatcher(root: root) { [weak self] url, deleting in
+            Task { @MainActor in self?.folderChanged(url, deleting: deleting) }
+        }
+    }
+
+    private func folderChanged(_ url: URL, deleting: Bool) {
+        var name = url.lastPathComponent
+        var fileURL = url
+        if name.hasPrefix(".") && name.hasSuffix(".icloud") && name.count > 8 {
+            name = String(name.dropFirst().dropLast(".icloud".count))
+            fileURL = url.deletingLastPathComponent().appendingPathComponent(name)
+        }
+        guard TagIO.supportedExtensions.contains(fileURL.pathExtension.lowercased()) else { return }
+        let path = fileURL.standardizedFileURL.path
+        let known = tracks.contains { $0.url.standardizedFileURL.path == path }
+        let exists = !deleting && FileManager.default.fileExists(atPath: url.path)
+        // Saving tags changes files we already list; only new or removed files need a scan.
+        guard known != exists else { return }
+        watchRescan?.cancel()
+        watchRescan = Task {
+            try? await Task.sleep(nanoseconds: 3_000_000_000)   // wait for a batch of files to land
+            if Task.isCancelled { return }
+            await self.rescan()
         }
     }
 
@@ -323,5 +373,34 @@ final class Library: ObservableObject {
         tracks[i].bpm = tags.bpm
         tracks[i].isLocal = isLocal
         tracks[i].tagsLoaded = true
+    }
+}
+
+/// Tells the library when something inside the music folder appears, changes, moves or
+/// is deleted. Uses NSFilePresenter, which also hears about iCloud Drive changes.
+private final class FolderWatcher: NSObject, NSFilePresenter, @unchecked Sendable {
+    let presentedItemURL: URL?
+    let presentedItemOperationQueue = OperationQueue()
+    private let onChange: @Sendable (URL, Bool) -> Void
+
+    init(root: URL, onChange: @escaping @Sendable (URL, Bool) -> Void) {
+        presentedItemURL = root
+        self.onChange = onChange
+        super.init()
+        presentedItemOperationQueue.maxConcurrentOperationCount = 1
+        NSFileCoordinator.addFilePresenter(self)
+    }
+
+    func stop() { NSFileCoordinator.removeFilePresenter(self) }
+
+    func presentedSubitemDidAppear(at url: URL) { onChange(url, false) }
+    func presentedSubitemDidChange(at url: URL) { onChange(url, false) }
+    func presentedSubitem(at oldURL: URL, didMoveTo newURL: URL) {
+        onChange(oldURL, true)
+        onChange(newURL, false)
+    }
+    func accommodatePresentedSubitemDeletion(at url: URL, completionHandler: @escaping @Sendable (Error?) -> Void) {
+        completionHandler(nil)
+        onChange(url, true)
     }
 }

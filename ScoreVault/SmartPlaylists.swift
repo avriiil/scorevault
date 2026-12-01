@@ -9,6 +9,9 @@ nonisolated struct SmartRule: Identifiable, Codable, Hashable, Sendable {
     var field: Field = .genre
     /// For genre and comment rules: false = "has", true = "doesn't have".
     var negate = false
+    /// For genre and comment rules: also look inside fields with several values, whatever
+    /// separator they use ("/", ",", ";" or "|"). So "1 / 7" counts as containing "1".
+    var contains = false
     /// The genre or comment tag to look for.
     var label = ""
     var bpmMode: BPMMode = .between
@@ -17,6 +20,23 @@ nonisolated struct SmartRule: Identifiable, Codable, Hashable, Sendable {
 
     /// A genre or tag rule without a value is ignored.
     var isComplete: Bool { field == .bpm || !label.isEmpty }
+
+    init() {}
+
+    init(label: String) { self.label = label }
+
+    // Older saved rules have no "contains" value, so every field is read leniently.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        field = try c.decodeIfPresent(Field.self, forKey: .field) ?? .genre
+        negate = try c.decodeIfPresent(Bool.self, forKey: .negate) ?? false
+        contains = try c.decodeIfPresent(Bool.self, forKey: .contains) ?? false
+        label = try c.decodeIfPresent(String.self, forKey: .label) ?? ""
+        bpmMode = try c.decodeIfPresent(BPMMode.self, forKey: .bpmMode) ?? .between
+        low = try c.decodeIfPresent(Double.self, forKey: .low) ?? 120
+        high = try c.decodeIfPresent(Double.self, forKey: .high) ?? 130
+    }
 }
 
 nonisolated struct SmartPlaylist: Identifiable, Codable, Hashable, Sendable {
@@ -53,6 +73,14 @@ extension SmartPlaylist {
         func has(_ list: [String], _ label: String) -> Bool {
             list.contains { $0.caseInsensitiveCompare(label) == .orderedSame }
         }
+        /// Splits the raw field on any common separator, so it works even if the file
+        /// was tagged elsewhere with a different separator than your setting.
+        func containsPiece(_ raw: String, _ label: String) -> Bool {
+            let separators = CharacterSet(charactersIn: "/,;|")
+            return raw.components(separatedBy: separators)
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .contains { $0.caseInsensitiveCompare(label) == .orderedSame }
+        }
         func evaluate(_ r: SmartRule) -> Bool {
             switch r.field {
             case .bpm:
@@ -64,10 +92,10 @@ extension SmartPlaylist {
                 case .equals: return abs(bpm - r.low) <= 0.5
                 }
             case .genre:
-                let found = has(genres, r.label)
+                let found = has(genres, r.label) || (r.contains && containsPiece(track.genre, r.label))
                 return r.negate ? !found : found
             case .tag:
-                let found = has(tags, r.label)
+                let found = has(tags, r.label) || (r.contains && containsPiece(track.comment, r.label))
                 return r.negate ? !found : found
             }
         }
@@ -118,6 +146,20 @@ final class SmartPlaylistStore: ObservableObject {
 
     func delete(_ id: UUID) {
         playlists.removeAll { $0.id == id }
+        save()
+    }
+
+    func move(fromOffsets source: IndexSet, toOffset destination: Int) {
+        let moving = source.map { playlists[$0] }
+        let insertAt = destination - source.filter { $0 < destination }.count
+        for i in source.sorted(by: >) { playlists.remove(at: i) }
+        playlists.insert(contentsOf: moving, at: insertAt)
+        save()
+    }
+
+    /// Puts the playlists in alphabetical order once. New playlists still go at the bottom.
+    func sortByName() {
+        playlists.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         save()
     }
 

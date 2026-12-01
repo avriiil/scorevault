@@ -34,7 +34,7 @@ struct SmartPlaylistEditor: View {
                 } header: {
                     Text("Rules")
                 } footer: {
-                    Text("Genre and comment rules match whole buttons. Tracks without a BPM never match a BPM rule. Cloud-only tracks match once their tags have been read.")
+                    Text("\"Has\" matches whole buttons. \"Contains\" also finds a value inside a field with several values, like 1 in \"1 / 7\", whatever separator the file uses. Tracks without a BPM never match a BPM rule. Cloud-only tracks match once their tags have been read.")
                 }
                 Section {
                     Text("\(matchCount) matching \(matchCount == 1 ? "track" : "tracks") right now")
@@ -99,9 +99,11 @@ private struct RuleRow: View {
                     .labelsHidden()
                     .fixedSize()
                 } else {
-                    Picker("Condition", selection: $rule.negate) {
-                        Text("has").tag(false)
-                        Text("doesn't have").tag(true)
+                    Picker("Condition", selection: condition) {
+                        Text("has").tag(Condition.has)
+                        Text("contains").tag(Condition.contains)
+                        Text("doesn't have").tag(Condition.doesNotHave)
+                        Text("doesn't contain").tag(Condition.doesNotContain)
                     }
                     .labelsHidden()
                     .fixedSize()
@@ -131,6 +133,26 @@ private struct RuleRow: View {
             }
         }
         .padding(.vertical, 4)
+    }
+
+    private enum Condition: Hashable { case has, contains, doesNotHave, doesNotContain }
+
+    /// One menu for the two switches stored in the rule ("doesn't" and "contains").
+    private var condition: Binding<Condition> {
+        Binding(
+            get: {
+                switch (rule.negate, rule.contains) {
+                case (false, false): .has
+                case (false, true): .contains
+                case (true, false): .doesNotHave
+                case (true, true): .doesNotContain
+                }
+            },
+            set: { c in
+                rule.negate = (c == .doesNotHave || c == .doesNotContain)
+                rule.contains = (c == .contains || c == .doesNotContain)
+            }
+        )
     }
 
     private func bpmField(_ value: Binding<Double>) -> some View {

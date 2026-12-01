@@ -94,6 +94,21 @@ final class PlaylistStore: ObservableObject {
         persist()
     }
 
+    /// Dragging playlists in the sidebar. The order is saved and used in the Rekordbox file.
+    func move(fromOffsets source: IndexSet, toOffset destination: Int) {
+        let moving = source.map { playlists[$0] }
+        let insertAt = destination - source.filter { $0 < destination }.count
+        for i in source.sorted(by: >) { playlists.remove(at: i) }
+        playlists.insert(contentsOf: moving, at: insertAt)
+        persist()
+    }
+
+    /// Puts the playlists in alphabetical order once. New playlists still go at the bottom.
+    func sortByName() {
+        playlists.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        persist()
+    }
+
     func add(_ urls: [URL], to id: UUID) {
         guard let i = playlists.firstIndex(where: { $0.id == id }) else { return }
         var changed = false

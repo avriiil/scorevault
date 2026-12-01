@@ -218,7 +218,7 @@ struct ContentView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
-                library.refreshSharedData()
+                Task { await library.rescanIfStale() }
             } else {
                 Task { await editor.flush() }
             }
@@ -240,6 +240,7 @@ struct ContentView: View {
                 ForEach(playlistStore.playlists) { playlist in
                     sidebarRow(for: playlist)
                 }
+                .onMove { playlistStore.move(fromOffsets: $0, toOffset: $1) }
             }
             if !smartStore.playlists.isEmpty {
                 Section("Smart Playlists") {
@@ -249,8 +250,11 @@ struct ContentView: View {
                             .contextMenu {
                                 Button("Edit…") { editingSmart = smart }
                                 Button("Delete…", role: .destructive) { smartToDelete = smart }
+                                Divider()
+                                Button("Sort Smart Playlists A–Z") { smartStore.sortByName() }
                             }
                     }
+                    .onMove { smartStore.move(fromOffsets: $0, toOffset: $1) }
                 }
             }
         }
@@ -260,6 +264,11 @@ struct ContentView: View {
             Menu {
                 Button("New Playlist", systemImage: "music.note.list") { beginNewPlaylist() }
                 Button("New Smart Playlist…", systemImage: "gearshape") { beginNewSmartPlaylist() }
+                Divider()
+                Button("Sort Playlists A–Z", systemImage: "arrow.up.arrow.down") { playlistStore.sortByName() }
+                    .disabled(playlistStore.playlists.count < 2)
+                Button("Sort Smart Playlists A–Z", systemImage: "arrow.up.arrow.down") { smartStore.sortByName() }
+                    .disabled(smartStore.playlists.count < 2)
             } label: {
                 Label("New Playlist", systemImage: "plus")
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -335,6 +344,8 @@ struct ContentView: View {
             .contextMenu {
                 Button("Rename…") { beginRename(playlist) }
                 Button("Delete…", role: .destructive) { playlistToDelete = playlist }
+                Divider()
+                Button("Sort Playlists A–Z") { playlistStore.sortByName() }
             }
         #if os(macOS)
         row.dropDestination(for: String.self) { items, _ in
